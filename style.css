@@ -1,0 +1,125 @@
+/* Workers AI Flux Fix. Every selector is prefixed with .wff- or #wff_ to avoid leaking. */
+
+.wff-panel {
+    --wff-accent: #7c9cff;
+    --wff-ok: #4cc38a;
+    --wff-muted: color-mix(in srgb, currentColor 60%, transparent);
+    --wff-line: color-mix(in srgb, currentColor 14%, transparent);
+    --wff-radius: 8px;
+}
+
+.wff-panel .inline-drawer-header {
+    gap: 10px;
+    align-items: center;
+}
+
+.wff-status {
+    margin-left: auto;
+    margin-right: 6px;
+    font-size: 0.8em;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--wff-line);
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.wff-status.wff-on {
+    background: color-mix(in srgb, var(--wff-ok) 22%, transparent);
+    border-color: var(--wff-ok);
+}
+
+.wff-status.wff-off {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: var(--wff-muted);
+}
+
+.wff-panel .wff-intro {
+    margin: 6px 0 12px;
+    line-height: 1.5;
+    color: var(--wff-muted);
+}
+
+.wff-panel .wff-row {
+    margin: 6px 0;
+}
+
+.wff-panel .wff-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 10px 0;
+}
+
+.wff-panel .wff-field > span {
+    font-size: 0.9em;
+    color: var(--wff-muted);
+}
+
+.wff-panel .wff-block {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--wff-line);
+    border-radius: var(--wff-radius);
+}
+
+.wff-panel .wff-block-title {
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.wff-panel .wff-learned {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+
+.wff-panel .wff-learned li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+    word-break: break-word;
+}
+
+.wff-panel .wff-learned code {
+    font-size: 0.9em;
+}
+
+.wff-panel .wff-fields {
+    color: var(--wff-accent);
+}
+
+.wff-panel .wff-empty {
+    color: var(--wff-muted);
+    font-style: italic;
+}
+
+.wff-panel .wff-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.wff-panel .wff-preview {
+    margin-top: 10px;
+    min-height: 1.4em;
+    font-size: 0.92em;
+    line-height: 1.4;
+    transition: opacity 0.2s ease;
+}
+
+.wff-panel .wff-hint {
+    margin-top: 12px;
+    font-size: 0.85em;
+    color: var(--wff-muted);
+}
+
+.wff-panel .wff-actions .menu_button {
+    flex: 1 1 100%;
+    margin: 0;
+    text-align: center;
+    white-space: normal;
+}
