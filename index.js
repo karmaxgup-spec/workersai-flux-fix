@@ -27,7 +27,13 @@ const EXTENSION_KEY = 'st_workersai_flux_fix';
 const DISPLAY_NAME = 'Workers AI Flux Fix';
 const EXTENSION_FOLDER = 'third-party/st-workersai-flux-fix';
 const GENERATE_PATH = '/api/sd/workersai/generate';
-const MAX_RETRIES = 3;
+const MAX_RETRIES = 6;
+
+/**
+ * When the error does not name a field, optional fields are removed one at a time in this order.
+ * cfg (scale) and steps come last, so they are only dropped when nothing else fixes the request.
+ */
+const STRIP_ORDER = ['negative_prompt', 'height', 'width', 'seed', 'steps', 'scale'];
 
 /** Fields the SillyTavern client sends to the workersai endpoint that are not required by every model. */
 const OPTIONAL_FIELDS = {
@@ -141,8 +147,9 @@ export function detectRejectedFields(text, payload) {
     if (named.length) {
         return named;
     }
-    // The error says something is unnecessary but does not name it: drop every optional field we are sending.
-    return Object.keys(OPTIONAL_FIELDS).filter(field => payload[field] !== undefined);
+    // Nothing named: remove only the next field in STRIP_ORDER that is still being sent.
+    const next = STRIP_ORDER.find(field => payload[field] !== undefined);
+    return next ? [next] : null;
 }
 
 /**
@@ -182,6 +189,18 @@ function isWorkersGenerateRequest(input, init) {
     return method === 'POST' && url.includes(GENERATE_PATH) && typeof init?.body === 'string';
 }
 
+/** @type {null | {model: string, status: number, sent: Record<string, any>, preStripped: string[], removed: string[], error: string}} */
+let lastRequest = null;
+
+/** Describes a payload for the panel. The prompt is shown as a length, not as text. */
+function summarize(payload) {
+    const out = {};
+    for (const [key, value] of Object.entries(payload)) {
+        out[key] = key === 'prompt' ? `${String(value ?? '').length} characters` : value;
+    }
+    return out;
+}
+
 /**
  * The patched fetch. Everything except the Workers AI generate call passes straight through.
  * @param {RequestInfo | URL} input
@@ -208,34 +227,30 @@ async function patchedFetch(input, init) {
         return originalFetch(input, init);
     }
 
-    // Proactive: strip what we already know this model rejects, or everything optional in aggressive mode.
+    // Proactive: strip what we already know this model rejects, or every optional field in aggressive mode.
     const known = settings.aggressive ? Object.keys(OPTIONAL_FIELDS) : getLearned(model);
     const preStripped = stripFields(payload, known);
-    if (preStripped.length) {
-        console.debug(`[${DISPLAY_NAME}] ${model}: not sending ${preStripped.join(', ')}`);
-    }
 
-    let response = await originalFetch(input, withBody(init, payload));
     const removedNow = [];
+    let response = await originalFetch(input, withBody(init, payload));
 
     for (let attempt = 1; attempt <= MAX_RETRIES && !response.ok; attempt++) {
         let text = '';
         try {
             text = await response.clone().text();
         } catch {
-            return response;
+            break;
         }
 
         const rejected = detectRejectedFields(text, payload);
         if (!rejected) {
             // Not a field rejection (bad key, bad model, network error). Hand the original error back unchanged.
-            return response;
+            break;
         }
 
         const stripped = stripFields(payload, rejected);
         if (!stripped.length) {
-            // Nothing left to remove, so retrying would not help.
-            return response;
+            break;
         }
 
         removedNow.push(...stripped);
@@ -243,12 +258,23 @@ async function patchedFetch(input, init) {
         response = await originalFetch(input, withBody(init, payload));
     }
 
-    if (response.ok && removedNow.length) {
-        const unique = [...new Set(removedNow)];
-        rememberRejections(model, unique);
-        const labels = unique.map(f => FIELD_LABELS[f] || f).join(', ');
-        notify(`${model} does not accept ${labels}. Sent without ${unique.length > 1 ? 'them' : 'it'}. Future requests will skip ${unique.length > 1 ? 'them' : 'it'}.`, 'info');
+    const removed = [...new Set(removedNow)];
+    const errorText = response.ok ? '' : await response.clone().text().catch(() => '');
+    lastRequest = {
+        model,
+        status: response.status,
+        sent: summarize(payload),
+        preStripped,
+        removed,
+        error: errorText.slice(0, 300),
+    };
+
+    if (response.ok && removed.length) {
+        rememberRejections(model, removed);
+        const labels = removed.map(f => FIELD_LABELS[f] || f).join(', ');
+        notify(`${model} does not accept ${labels}. Sent without ${removed.length > 1 ? 'them' : 'it'}. Future requests will skip ${removed.length > 1 ? 'them' : 'it'}.`, 'info');
     }
+    renderLast();
 
     return response;
 }
@@ -283,6 +309,30 @@ function resetLearned() {
     settings.learned = {};
     save();
     refreshSettingsPanel();
+}
+
+/** Shows the most recent request for a matching model, so you can see what was actually sent. */
+function renderLast() {
+    const box = $('#wff_last');
+    if (!box.length) return;
+    if (!lastRequest) {
+        box.text('No request yet for a matching model.');
+        return;
+    }
+    const sentLines = Object.entries(lastRequest.sent).map(([key, value]) => {
+        const shown = typeof value === 'object' ? JSON.stringify(value) : String(value);
+        return `  ${key}: ${shown}`;
+    });
+    const lines = [
+        `model: ${lastRequest.model}`,
+        `status: ${lastRequest.status}${lastRequest.status === 200 ? ' (ok)' : ''}`,
+        'sent:',
+        ...sentLines,
+        `left out before sending (learned): ${lastRequest.preStripped.length ? lastRequest.preStripped.map(f => FIELD_LABELS[f] || f).join(', ') : 'none'}`,
+        `removed after an error: ${lastRequest.removed.length ? lastRequest.removed.map(f => FIELD_LABELS[f] || f).join(', ') : 'none'}`,
+    ];
+    if (lastRequest.error) lines.push(`error: ${lastRequest.error}`);
+    box.text(lines.join('\n'));
 }
 
 function refreshSettingsPanel() {
@@ -360,6 +410,7 @@ function bindSettingsPanel() {
         notify('Learned fields cleared.', 'success');
     });
     $('#wff_preview_btn').on('click', previewCurrentModel);
+    renderLast();
 }
 
 function registerCommands() {

@@ -123,3 +123,13 @@
     text-align: center;
     white-space: normal;
 }
+
+.wff-panel .wff-last {
+    font-family: var(--monoFontFamily, monospace);
+    font-size: 0.82em;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 14em;
+    overflow: auto;
+}

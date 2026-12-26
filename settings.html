@@ -1,0 +1,60 @@
+<div id="wff_settings" class="wff-panel">
+    <div class="inline-drawer">
+        <div class="inline-drawer-toggle inline-drawer-header">
+            <b>Workers AI Flux Fix</b>
+            <span id="wff_status" class="wff-status">Active</span>
+            <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+        </div>
+        <div class="inline-drawer-content">
+            <p class="wff-intro">
+                Cloudflare rejects some Flux requests that include fields like height, width or negative prompt.
+                This extension removes those fields automatically and retries. Nothing is changed in SillyTavern's own files.
+            </p>
+
+            <label class="checkbox_label wff-row">
+                <input id="wff_enabled" type="checkbox" />
+                <span>Enable auto-fix</span>
+            </label>
+
+            <label class="wff-field">
+                <span>Model name pattern (regular expression)</span>
+                <input id="wff_model_pattern" class="text_pole" type="text" placeholder="flux" autocomplete="off" />
+            </label>
+
+            <label class="checkbox_label wff-row">
+                <input id="wff_learn" type="checkbox" />
+                <span>Remember rejected fields per model</span>
+            </label>
+
+            <label class="checkbox_label wff-row">
+                <input id="wff_aggressive" type="checkbox" />
+                <span>Aggressive: never send optional fields to matching models</span>
+            </label>
+
+            <label class="checkbox_label wff-row">
+                <input id="wff_toasts" type="checkbox" />
+                <span>Show a notification when a field is removed</span>
+            </label>
+
+            <div class="wff-block">
+                <div class="wff-block-title">Learned fields</div>
+                <ul id="wff_learned_list" class="wff-learned"></ul>
+            </div>
+
+            <div class="wff-block">
+                <div class="wff-block-title">Last request to Workers AI</div>
+                <div id="wff_last" class="wff-last">No request yet for a matching model.</div>
+            </div>
+
+            <div class="wff-actions">
+                <button id="wff_preview_btn" class="menu_button" type="button">Check current model</button>
+                <button id="wff_reset" class="menu_button" type="button">Forget learned fields</button>
+            </div>
+            <div id="wff_preview" class="wff-preview" aria-live="polite"></div>
+
+            <div class="wff-hint">
+                Slash commands: <code>/workersai-flux-status</code> and <code>/workersai-flux-reset</code>.
+            </div>
+        </div>
+    </div>
+</div>
